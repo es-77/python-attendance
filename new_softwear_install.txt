@@ -1,0 +1,77 @@
+Based on the screenshots you provided of ZKBio Time.Net and your school timing requirements:
+
+Check-In: 06:00 AM -> State: Check-In
+Check-Out: 02:00 PM (14:00) -> State: Check-Out
+Here is the complete step-by-step guide to connect the K50 machine to ZKBio Time.Net, set up the automatic Check-In / Check-Out schedule, and fix the date & duplicate punch issues.
+
+Step 1: Add the K50 Machine into ZKBio Time.Net (image.png)
+In ZKBio Time.Net, go to the Device tab at the top:
+
+Click + Add (or click Search if the machine is powered on and on the network).
+Fill in the fields with these exact parameters:
+Device Mode: Linux
+Connection Mode: Select TCP/IP
+Name: K50-MAIN (or K50 School)
+IP Address: 192.168.18.201
+Port: 4370
+Device Number: 1
+Password: Leave blank (or 0)
+Area: Area1
+Device Status: Select Enable
+Device Data: Select Normal Machine
+Serial Number:
+If you click Search, the software will auto-detect it.
+Alternatively, find it on the K50 screen under [M/OK] ➔ System (or Sys Info) ➔ Device Info ➔ Serial Number, or on the sticker barcode behind the device.
+Click Test Connection:
+It will show "Connection Successful" (make sure the K50 machine is powered on and the LAN cable is connected).
+Click 💾 Save at the top.
+Step 2: Fix the Date Format & Sync Time via Software (image copy.png)
+Once the device is saved, click on the device in the list and go to the Data Management sub-tab:
+
+Fix Date Format:
+Open the dropdown that currently shows YY-MM-DD.
+Change it to YYYY-MM-DD (or DD-MM-YYYY).
+Click the green Set Date Format button.
+This fixes the date confusion on the device screen.
+Synchronize Accurate Clock:
+Click Sync Time. The software will immediately push the correct PC time to the K50 hardware clock.
+Step 3: Configure the 06:00 AM / 02:00 PM Schedule in ZKBio Time.Net (image copy 3.png)
+Go to the Attendance tab at the top ➔ Timetable:
+
+Select your timetable (e.g. Default) or click + Add:
+Timetable Name: School Staff
+Timetable Mode: Regular
+Check-In Time: 06:00
+Check-Out Time: 14:00 (2:00 PM in 24-hour format)
+Punch From: 05:30
+To: 16:00
+At the bottom, check the box:
+☑ "Use First Check-In and Last Check-Out Only"
+Why this is important: If teachers punch multiple times during the day, this setting ensures their first punch of the morning is recorded as Check-In and their last punch in the afternoon is recorded as Check-Out, regardless of accidental arrow clicks.
+Click 💾 Save.
+Step 4: Configure the Physical K50 Machine for Auto Switch (No Manual Arrow Clicks)
+To stop having to manually walk up and press the right arrow every morning:
+
+On the physical K50 device keypad, press [M/OK] to enter the main menu.
+Go to Personalize and press [M/OK].
+Select Punch State Options:
+Punch State Mode: Change from Manual Mode to Auto Mode (or Manual and Auto Mode).
+Punch State Timeout: Set to 10 or 15 seconds. (If anyone manually presses an arrow key, the machine will automatically revert back to the scheduled state after 10 seconds instead of staying stuck).
+Go to Shortcut Key Mappings (or Auto State Switch):
+Set Check-In Switch Time: 06:00 ➔ Status: Check-In
+Set Check-Out Switch Time: 14:00 (2:00 PM) ➔ Status: Check-Out
+Alternative One-Touch Fix (Recommended if you don't want staff touching keys):
+In Personalize ➔ Punch State Options, set Punch State Mode to Off (or disable Punch State Required).
+In this mode, the machine does not require staff to choose In or Out at all—they simply scan their finger, and the software automatically sorts 6:00am as Check-In and 2:00pm as Check-Out!
+Step 5: Prevent Duplicate Punches on the K50 Machine
+From the first photo you sent earlier:
+
+On the K50 machine, press [M/OK] ➔ Attendance.
+Select Duplicate Punch Period(m).
+Change it from None to 1 or 2 minutes.
+Press [M/OK] to save.
+Now, if a teacher hesitates or presses their finger 2 or 3 times consecutively, only one punch is recorded.
+Important Note Regarding ZKBio Time.Net & Python Cloud ERP Sync:
+ZKBio Time.Net communicates over port 4370.
+Your Python background sync agent (main.py / BiometricSyncAgent Windows service) also communicates over port 4370 to send attendance to your cloud school ERP (next-gen-service.com).
+Both can operate together, but avoid keeping ZKBio Time.Net actively connected on a continuous live monitor while the Python background service is running so they do not lock each other out of port 4370.
