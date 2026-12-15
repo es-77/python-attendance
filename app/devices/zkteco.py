@@ -9,13 +9,14 @@ from app.devices.base import BiometricDevice, BiometricDeviceException
 logger = logging.getLogger('zkteco')
 
 class ZKTecoK50Device(BiometricDevice):
-    """Implementation of ZKTeco K50 device communication using pyzk."""
+    """Implementation of ZKTeco device communication (K50 / SenseFace 2A) using pyzk."""
 
-    def __init__(self, name: str, ip: str, port: int = 4370, timeout: int = 10):
+    def __init__(self, name: str, ip: str, port: int = 4370, timeout: int = 10, omit_ping: bool = False):
         self.name = name
         self.ip = ip
         self.port = int(port)
         self.timeout = int(timeout)
+        self.omit_ping = bool(omit_ping)
         self._zk = None
         self._conn = None
 
@@ -30,7 +31,7 @@ class ZKTecoK50Device(BiometricDevice):
             timeout=self.timeout,
             password=0,
             force_udp=False,
-            ommit_ping=False
+            ommit_ping=self.omit_ping
         )
 
         retries = [5, 10, 30]
@@ -38,26 +39,26 @@ class ZKTecoK50Device(BiometricDevice):
 
         while True:
             try:
-                logger.info(f"Connecting to K50 device at {self.ip}:{self.port} (Attempt {attempt + 1})...")
+                logger.info(f"Connecting to ZKTeco device '{self.name}' at {self.ip}:{self.port} (Attempt {attempt + 1})...")
                 self._conn = self._zk.connect()
-                logger.info("Successfully connected to ZKTeco K50 device.")
+                logger.info(f"Successfully connected to ZKTeco device '{self.name}'.")
                 try:
                     from datetime import datetime
                     self._conn.set_time(datetime.now())
-                    logger.info("Synchronized K50 hardware clock with computer time.")
+                    logger.info(f"Synchronized '{self.name}' hardware clock with computer time.")
                 except Exception as te:
-                    logger.warning(f"Could not sync device time: {te}")
+                    logger.warning(f"Could not sync device time on '{self.name}': {te}")
                 return True
             except Exception as e:
-                logger.warning(f"Connection failed: {type(e).__name__} - {str(e)}")
+                logger.warning(f"Connection failed on '{self.name}': {type(e).__name__} - {str(e)}")
                 if attempt < len(retries):
                     sleep_time = retries[attempt]
                     logger.info(f"Retrying in {sleep_time} seconds...")
                     time.sleep(sleep_time)
                     attempt += 1
                 else:
-                    logger.error("Failed to connect after all retries.")
-                    raise BiometricDeviceException(f"Could not connect to K50 device: {str(e)}") from e
+                    logger.error(f"Failed to connect to '{self.name}' after all retries.")
+                    raise BiometricDeviceException(f"Could not connect to device '{self.name}': {str(e)}") from e
 
     def disconnect(self) -> None:
         """Disconnect from the physical device safely."""
@@ -153,23 +154,37 @@ class ZKTecoK50Device(BiometricDevice):
             logger.error(f"Failed to read users from device: {str(e)}")
             raise BiometricDeviceException(f"Error reading users from device: {str(e)}") from e
 
-    def write_user(self, user_id: str, name: str) -> bool:
-        """Write/update a user profile on the physical device using pyzk."""
+    @staticmethod
+    def _sanitize_name(name: str) -> str:
+        """Keep ASCII printable characters and truncate to ZKTeco's 24-character limit."""
+        clean = ''.join(ch for ch in (name or 'User') if 32 <= ord(ch) <= 126).strip()
+        return (clean or 'User')[:24]
+
+    def write_user(self, user_id: str, name: str, uid: int = None) -> bool:
+        """Write/update a user profile on the physical device (K50 or SenseFace 2A) using pyzk."""
         self._ensure_connected()
         try:
-            logger.info(f"Writing user profile to K50 device: ID={user_id}, Name={name}")
-            uid = int(user_id)
+            safe_name = self._sanitize_name(name)
+            if uid is None:
+                if str(user_id).isdigit() and 1 <= int(user_id) <= 65535:
+                    uid = int(user_id)
+                else:
+                    existing_users = self.get_users()
+                    match = next((u for u in existing_users if str(u['device_user_id']) == str(user_id)), None)
+                    uid = match['uid'] if match else (max((u['uid'] for u in existing_users), default=0) + 1)
+
+            logger.info(f"Writing user profile to '{self.name}': UID={uid}, ID={user_id}, Name={safe_name}")
             self._conn.set_user(
-                uid=uid,
-                name=name,
+                uid=int(uid),
+                name=safe_name,
                 privilege=0,
                 password='',
                 group_id='1',
-                user_id=user_id
+                user_id=str(user_id)
             )
             return True
         except Exception as e:
-            logger.error(f"Failed to write user to K50 device: {str(e)}")
+            logger.error(f"Failed to write user to '{self.name}': {str(e)}")
             raise BiometricDeviceException(f"Error writing user to device: {str(e)}") from e
 
     def _ensure_connected(self):

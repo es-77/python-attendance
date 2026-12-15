@@ -27,9 +27,9 @@ class LocalQueue:
         # Add to local sqlite queue
         return self.db.add_record(record, record_hash)
 
-    def get_pending(self, limit: int = 100) -> List[Dict[str, Any]]:
-        """Retrieve pending queue items."""
-        return self.db.get_pending_records(limit)
+    def get_pending(self, limit: int = 100, device_id: str = None) -> List[Dict[str, Any]]:
+        """Retrieve pending queue items, optionally scoped to one device_id."""
+        return self.db.get_pending_records(limit, device_id=device_id)
 
     def mark_synced(self, record_hash: str, server_id: str = None) -> None:
         """Mark record as successfully uploaded."""

@@ -99,15 +99,21 @@ class SQLiteDB:
         finally:
             conn.close()
 
-    def get_pending_records(self, limit: int = 100) -> List[Dict[str, Any]]:
-        """Retrieve a list of unsynced records."""
+    def get_pending_records(self, limit: int = 100, device_id: str = None) -> List[Dict[str, Any]]:
+        """Retrieve a list of unsynced records, optionally filtered by device_id."""
         conn = self.get_connection()
         try:
             cursor = conn.cursor()
-            cursor.execute(
-                "SELECT * FROM sync_records WHERE sync_status != 'synced' ORDER BY id ASC LIMIT ?", 
-                (limit,)
-            )
+            if device_id:
+                cursor.execute(
+                    "SELECT * FROM sync_records WHERE sync_status != 'synced' AND device_id = ? ORDER BY id ASC LIMIT ?",
+                    (device_id, limit)
+                )
+            else:
+                cursor.execute(
+                    "SELECT * FROM sync_records WHERE sync_status != 'synced' ORDER BY id ASC LIMIT ?",
+                    (limit,)
+                )
             rows = cursor.fetchall()
             return [dict(row) for row in rows]
         finally:

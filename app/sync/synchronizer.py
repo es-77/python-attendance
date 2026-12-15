@@ -9,9 +9,10 @@ logger = logging.getLogger('synchronizer')
 class AttendanceSynchronizer:
     """Manages uploading pending local queue logs to the Laravel ERP backend."""
 
-    def __init__(self, api_client: APIClient, queue: LocalQueue):
+    def __init__(self, api_client: APIClient, queue: LocalQueue, device_id: str = None):
         self.api_client = api_client
         self.queue = queue
+        self.device_id = device_id
 
     def synchronize(self) -> Dict[str, Any]:
         """Fetch pending records and post them in batches to the ERP API until queue is empty."""
@@ -28,13 +29,19 @@ class AttendanceSynchronizer:
 
         while True:
             # 1. Fetch pending records (batch of 200)
-            pending = self.queue.get_pending(limit=200)
+            pending = self.queue.get_pending(limit=200, device_id=self.device_id)
             if first_batch:
                 # Count total pending at start
                 conn = self.queue.db.get_connection()
                 try:
                     c = conn.cursor()
-                    c.execute("SELECT COUNT(1) FROM sync_records WHERE sync_status != 'synced'")
+                    if self.device_id:
+                        c.execute(
+                            "SELECT COUNT(1) FROM sync_records WHERE sync_status != 'synced' AND device_id = ?",
+                            (self.device_id,)
+                        )
+                    else:
+                        c.execute("SELECT COUNT(1) FROM sync_records WHERE sync_status != 'synced'")
                     stats["pending_before"] = c.fetchone()[0]
                 finally:
                     conn.close()

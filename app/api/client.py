@@ -19,11 +19,12 @@ class APIConnectionError(APIClientException):
 class APIClient:
     """Handles HTTPS communication with the Laravel ERP backend."""
 
-    def __init__(self, api_url: str, token: str, device_name: str, timeout: int = 15):
+    def __init__(self, api_url: str, token: str, device_name: str, timeout: int = 15, serial_number: str = None):
         self.api_url = api_url.rstrip('/')
         self.token = token
         self.device_name = device_name
         self.timeout = int(timeout)
+        self.serial_number = serial_number
 
     @property
     def headers(self) -> Dict[str, str]:
@@ -52,6 +53,8 @@ class APIClient:
             "device_id": self.device_name,
             "records": records
         }
+        if self.serial_number:
+            payload["serial_number"] = self.serial_number
 
         try:
             logger.info(f"Sending {len(records)} records to ERP API: {url}...")
@@ -90,6 +93,8 @@ class APIClient:
             "agent_version": "1.0.0",
             "device_status": status
         }
+        if self.serial_number:
+            payload["serial_number"] = self.serial_number
 
         try:
             response = requests.post(url, json=payload, headers=self.headers, timeout=self.timeout)
@@ -108,11 +113,18 @@ class APIClient:
                 raise
             return False
 
-    def get_mapped_users(self) -> List[Dict[str, Any]]:
-        """Fetch the list of mapped users from the ERP backend."""
+    def get_mapped_users(self, biometric_device_id: int = None, serial_number: str = None) -> List[Dict[str, Any]]:
+        """Fetch the list of mapped users (employees + students) from the ERP backend."""
         url = f"{self.api_url}/biometric/device/users"
+        params = {}
+        target_serial = serial_number or self.serial_number
+        if biometric_device_id:
+            params['biometric_device_id'] = biometric_device_id
+        if target_serial:
+            params['serial_number'] = target_serial
+
         try:
-            response = requests.get(url, headers=self.headers, timeout=self.timeout)
+            response = requests.get(url, headers=self.headers, params=params or None, timeout=self.timeout)
             if response.status_code in (401, 403):
                 raise APIAuthenticationError(f"ERP API credentials rejected on get_mapped_users: {response.text}")
             response.raise_for_status()
