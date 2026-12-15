@@ -113,7 +113,7 @@ class APIClient:
                 raise
             return False
 
-    def get_mapped_users(self, biometric_device_id: int = None, serial_number: str = None) -> List[Dict[str, Any]]:
+    def get_mapped_users(self, biometric_device_id: int = None, serial_number: str = None, raise_errors: bool = False) -> List[Dict[str, Any]]:
         """Fetch the list of mapped users (employees + students) from the ERP backend."""
         url = f"{self.api_url}/biometric/device/users"
         params = {}
@@ -134,6 +134,7 @@ class APIClient:
             return data.get('users', [])
         except Exception as e:
             logger.error(f"Failed to fetch mapped users: {type(e).__name__} - {str(e)}")
-            if isinstance(e, APIAuthenticationError):
+            # the sync loop keeps running when the server is down; the diagnostic wants to see why
+            if raise_errors or isinstance(e, APIAuthenticationError):
                 raise
             return []

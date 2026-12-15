@@ -12,6 +12,7 @@ from app.sync.queue import LocalQueue
 from app.sync.collector import AttendanceCollector
 from app.sync.synchronizer import AttendanceSynchronizer
 from app.sync.users import synchronize_device_users
+from app.diagnose import run_diagnose, print_report
 from app.api.client import APIClient
 
 
@@ -228,6 +229,31 @@ def run_sync_users(target_device: str = "all"):
         synchronize_device_users(api_client, device)
 
 
+def run_diagnose_cli(target_device: str = "all", write_test: bool = False):
+    """Checks each device step by step and prints the likely fix for every failure."""
+    try:
+        Config.validate()
+        devices_cfg = _filter_devices(target_device)
+    except ConfigError as e:
+        print(f"Configuration error: {str(e)}")
+        sys.exit(1)
+
+    setup_logger(Config.LOG_LEVEL)
+    db = SQLiteDB(Config.LOCAL_DATABASE)
+    db.initialize()
+    queue = LocalQueue(db)
+
+    passed = True
+    for cfg in devices_cfg:
+        print("=" * 60)
+        print(f"{cfg['name']}  ({cfg['ip']}:{cfg['port']})")
+        print("=" * 60)
+        device, _, api_client, _ = _build_pipeline(cfg, queue)
+        passed = print_report(run_diagnose(cfg, device, api_client, write_test=write_test)) and passed
+        print()
+    sys.exit(0 if passed else 1)
+
+
 def run_agent_loop(target_device: str = "all"):
     """Runs the background agent loop continuously across all enabled devices."""
     try:
@@ -300,6 +326,8 @@ if __name__ == '__main__':
     parser.add_argument('--status', action='store_true', help="Show SQLite database sync queue status counts")
     parser.add_argument('--dry-run', action='store_true', help="With --sync-once, read records but do not upload to ERP")
     parser.add_argument('--sync-users', action='store_true', help="Fetch mapped ERP users (employees & students) and write them to ZKTeco device memory")
+    parser.add_argument('--diagnose', action='store_true', help="Check a device step by step and show how to fix what fails")
+    parser.add_argument('--write-test', action='store_true', help="With --diagnose, also write and remove one test user on the machine")
     parser.add_argument('--device', default='all', help="Target device key/name: 'all', 'k50', or 'senseface'")
 
     args = parser.parse_args()
@@ -312,6 +340,8 @@ if __name__ == '__main__':
         show_status()
     elif args.sync_once:
         run_sync_once(args.dry_run, args.device)
+    elif args.diagnose:
+        run_diagnose_cli(args.device, args.write_test)
     elif args.sync_users:
         run_sync_users(args.device)
     else:

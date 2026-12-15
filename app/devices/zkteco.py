@@ -154,6 +154,29 @@ class ZKTecoK50Device(BiometricDevice):
             logger.error(f"Failed to read users from device: {str(e)}")
             raise BiometricDeviceException(f"Error reading users from device: {str(e)}") from e
 
+    def read_capacity(self) -> Dict[str, Any]:
+        """How many users/faces/fingers the device holds and can hold (None when the model does not say)."""
+        self._ensure_connected()
+        try:
+            self._conn.read_sizes()
+        except Exception as e:
+            raise BiometricDeviceException(f"Error reading device capacity: {str(e)}") from e
+        return {
+            "users": getattr(self._conn, "users", None),
+            "users_cap": getattr(self._conn, "users_cap", None),
+            "faces": getattr(self._conn, "faces", None),
+            "faces_cap": getattr(self._conn, "faces_cap", None),
+            "records": getattr(self._conn, "records", None),
+        }
+
+    def delete_user(self, uid: int, user_id: str) -> None:
+        """Remove one user from the device (used only to clean up the diagnostic's test user)."""
+        self._ensure_connected()
+        try:
+            self._conn.delete_user(uid=int(uid), user_id=str(user_id))
+        except Exception as e:
+            raise BiometricDeviceException(f"Error deleting user from device: {str(e)}") from e
+
     @staticmethod
     def _sanitize_name(name: str) -> str:
         """Keep ASCII printable characters and truncate to ZKTeco's 24-character limit."""

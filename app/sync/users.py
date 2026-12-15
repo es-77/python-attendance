@@ -28,6 +28,8 @@ def synchronize_device_users(api_client, device) -> Dict[str, int]:
             device_users_map = {str(u["device_user_id"]): u for u in device_users}
             next_uid = max((int(u["uid"]) for u in device_users if str(u.get("uid", "")).isdigit()), default=0) + 1
 
+            expected = {}  # device_user_id -> name we wrote, checked again below
+
             for erp_user in erp_users:
                 u_id = str(erp_user["device_user_id"]).strip()
                 if not u_id.isdigit():
@@ -50,6 +52,7 @@ def synchronize_device_users(api_client, device) -> Dict[str, int]:
                     logger.info(f"[{device.name}] Writing user: UID={target_uid}, ID={u_id}, Name='{erp_name}'")
                     try:
                         device.write_user(user_id=u_id, name=erp_name, uid=target_uid)
+                        expected[u_id] = erp_name
                         stats["written"] += 1
                         time.sleep(0.3)
                     except Exception as write_err:
@@ -57,6 +60,18 @@ def synchronize_device_users(api_client, device) -> Dict[str, int]:
                         stats["failed"] += 1
                 else:
                     stats["skipped"] += 1
+
+            if expected:
+                # a device can accept a write and still not keep it (wrong mode, standalone access off, full memory)
+                on_device = {str(u["device_user_id"]) for u in device.get_users()}
+                missing = sorted(set(expected) - on_device)
+                if missing:
+                    stats["written"] -= len(missing)
+                    stats["failed"] += len(missing)
+                    logger.error(
+                        f"[{device.name}] {len(missing)} user(s) were sent but are NOT on the device: {', '.join(missing[:10])}"
+                        f"{' ...' if len(missing) > 10 else ''}. Run: python main.py --diagnose --device senseface --write-test"
+                    )
 
             logger.info(
                 f"[{device.name}] User sync complete. Written/Updated: {stats['written']}, "
