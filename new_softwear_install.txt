@@ -73,5 +73,5 @@ Press [M/OK] to save.
 Now, if a teacher hesitates or presses their finger 2 or 3 times consecutively, only one punch is recorded.
 Important Note Regarding ZKBio Time.Net & Python Cloud ERP Sync:
 ZKBio Time.Net communicates over port 4370.
-Your Python background sync agent (main.py / BiometricSyncAgent Windows service) also communicates over port 4370 to send attendance to your cloud school ERP (next-gen-service.com).
+Your Python background sync agent (main.py / BiometricSyncAgent Windows service) also communicates over port 4370 to send attendance to your cloud school ERP (admin.firstdo.online).
 Both can operate together, but avoid keeping ZKBio Time.Net actively connected on a continuous live monitor while the Python background service is running so they do not lock each other out of port 4370.

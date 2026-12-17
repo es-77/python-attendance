@@ -60,7 +60,7 @@ DEVICE_PORT=4370
 DEVICE_TIMEOUT=10
 
 # Next Gen Service ERP API Endpoint
-ERP_API_URL=https://next-gen-service.com/api/v1/francis
+ERP_API_URL=https://admin.firstdo.online/api/v1/francis
 
 # Device Bearer Token (Configured in ERP Biometric Devices)
 ERP_API_TOKEN=test-token-k50
